@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prieb Homes — Cut Sheet</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #e2e6ea; font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+
+    /* ── Print ── */
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      body { background: white; }
+      @page { margin: 0.65in; size: letter; }
+    }
+    .print-only { display: none; }
+
+    /* ── Print Document Styles ── */
+    .pdoc { font-family: Arial, sans-serif; font-size: 10.5pt; color: #000; }
+    .pdoc-header { border: 2.5px solid #000; padding: 8px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .pdoc-title { font-size: 15pt; font-weight: bold; letter-spacing: 0.02em; }
+    .pdoc-sub { font-size: 9pt; color: #444; margin-top: 2px; letter-spacing: 0.08em; text-transform: uppercase; }
+    .pdoc-meta { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #ccc; margin-bottom: 10px; }
+    .pdoc-meta-col { padding: 6px 12px; }
+    .pdoc-meta-col:first-child { border-right: 1px solid #ccc; }
+    .pdoc-field { display: flex; gap: 6px; padding: 2.5px 0; border-bottom: 1px solid #eee; font-size: 10pt; }
+    .pdoc-label { font-weight: bold; font-size: 8.5pt; text-transform: uppercase; color: #333; min-width: 110px; flex-shrink: 0; padding-top: 1px; }
+    .pdoc-value { color: #000; }
+    .pdoc-section { font-weight: bold; font-size: 9pt; background: #0f172a; color: #fff; padding: 4px 10px; margin: 9px 0 0; text-transform: uppercase; letter-spacing: 0.14em; }
+    .pdoc-body { border: 1px solid #ccc; border-top: none; padding: 6px 12px; }
+    .pdoc-body .pdoc-field:last-child { border-bottom: none; }
+    .pdoc-alert { background: #fffbeb; border-left: 3px solid #f59e0b; padding: 4px 10px; font-size: 9pt; color: #78350f; margin: 2px 0; }
+    .pdoc-additions { padding: 6px 12px; border: 1px solid #ccc; border-top: none; }
+    .pdoc-add-item { font-size: 10pt; padding: 1.5px 0; }
+    .pdoc-notes { border: 1px solid #ccc; border-top: none; padding: 6px 12px; min-height: 50px; font-size: 10pt; white-space: pre-wrap; }
+    .pdoc-footer { margin-top: 18px; font-size: 8.5pt; color: #888; font-style: italic; border-top: 1px solid #e5e7eb; padding-top: 6px; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+// ─── Helpers ───────────────────────────────────────────────────
+
+const blank = () => ({
+  date: new Date().toISOString().split("T")[0],
+  address: "", lot: "", subdivision: "", jobType: "",
+  plan: "", planName: "", buyer: "",
+  basement: "", wallHeight: "", windowGrilles: "",
+  garageSize: "", garageOrientation: "", framer: "",
+  elevation: [], elevationCostNote: "",
+  sewerUnderDrive: "", citySidewalk: "", citySidewalkLF: "",
+  blindRamp: "", blindRampMult: "",
+  stub: [], mlo: "",
+  lotSize: "", irrigation: "", sameAsAddress: "",
+  coveredDeck: "", planType: "",
+  decorScheme: "", garageDoorStyle: "", leabrookeModel: "",
+  applianceColor: "", applianceFuel: "", appliancePackage: "",
+  exteriorStone: "",
+  granite: "", graniteAreas: [],
+  marbleTops: "", marblePrimaryBath: "", marbleFirstFloorBath: "", marbleSecondaryBaths: "",
+  additions: ["", "", "", ""],
+  notes: "",
+});
+
+const fmt = (val) => {
+  if (!val) return "—";
+  if (Array.isArray(val)) return val.filter(Boolean).join(", ") || "—";
+  return val;
+};
+
+// ─── UI Primitives ──────────────────────────────────────────────
+
+const Chip = ({ label, checked, onClick }) => (
+  <button onClick={onClick} style={{
+    padding: "5px 12px", borderRadius: 3,
+    border: checked ? "2px solid #b45309" : "1.5px solid #cbd5e1",
+    background: checked ? "#fef3c7" : "#fff",
+    color: checked ? "#78350f" : "#475569",
+    fontFamily: "'JetBrains Mono', monospace", fontSize: 10,
+    fontWeight: checked ? 600 : 400, cursor: "pointer",
+    letterSpacing: "0.06em", transition: "all 0.12s", whiteSpace: "nowrap",
+  }}>{label}</button>
+);
+
+const SecHdr = ({ title, icon }) => (
+  <div style={{
+    background: "#0f172a", color: "#f8fafc", padding: "7px 18px",
+    fontFamily: "'JetBrains Mono', monospace", fontSize: 10,
+    letterSpacing: "0.18em", textTransform: "uppercase",
+    display: "flex", alignItems: "center", gap: 8,
+  }}>
+    <span style={{ fontSize: 13 }}>{icon}</span><span>{title}</span>
+  </div>
+);
+
+const Row = ({ label, required, children, sub }) => (
+  <div style={{
+    display: "grid", gridTemplateColumns: "185px 1fr",
+    alignItems: "flex-start", borderBottom: "1px solid #f1f5f9",
+  }}>
+    <div style={{
+      padding: "9px 12px 9px 18px", borderRight: "1px solid #f1f5f9",
+      display: "flex", alignItems: "center", gap: 5,
+      background: sub ? "#fafbfd" : "transparent",
+    }}>
+      {required && <span style={{ color: "#f59e0b", fontSize: 9 }}>●</span>}
+      <span style={{
+        fontFamily: "'JetBrains Mono', monospace", fontSize: 10,
+        color: "#64748b", letterSpacing: "0.06em", textTransform: "uppercase", lineHeight: 1.4,
+      }}>{label}</span>
+    </div>
+    <div style={{
+      padding: "8px 12px", display: "flex", flexWrap: "wrap",
+      gap: 6, alignItems: "center", background: sub ? "#fafbfd" : "transparent",
+    }}>{children}</div>
+  </div>
+);
+
+const TI = ({ value, onChange, placeholder, width, highlight }) => (
+  <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder || ""}
+    style={{
+      border: highlight ? "1.5px solid #fcd34d" : "1.5px solid #e2e8f0",
+      borderRadius: 4, padding: "4px 9px",
+      fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: "#1e293b",
+      width: width || 200, outline: "none",
+      background: highlight ? "#fffbeb" : "#fafafa", boxSizing: "border-box",
+    }}
+  />
+);
+
+const Alert = ({ children }) => (
+  <div style={{
+    background: "#fffbeb", borderLeft: "3px solid #f59e0b",
+    padding: "7px 14px 7px 18px",
+    fontFamily: "'DM Sans', sans-serif", fontSize: 11, color: "#92400e", lineHeight: 1.5,
+    display: "flex", gap: 8, alignItems: "flex-start",
+  }}>
+    <span style={{ fontSize: 13, flexShrink: 0 }}>⚠</span><span>{children}</span>
+  </div>
+);
+
+const Btn = ({ children, onClick, color, small, disabled }) => (
+  <button onClick={onClick} disabled={disabled} style={{
+    background: disabled ? "#94a3b8" : (color || "#0f172a"),
+    color: "#fff", border: "none", borderRadius: 5,
+    padding: small ? "5px 12px" : "8px 16px",
+    fontFamily: "'JetBrains Mono', monospace",
+    fontSize: small ? 10 : 11, fontWeight: 600,
+    cursor: disabled ? "not-allowed" : "pointer", letterSpacing: "0.07em",
+  }}>{children}</button>
+);
+
+const HF = ({ label, field, form, set, type }) => (
+  <div style={{
+    display: "grid", gridTemplateColumns: "100px 1fr",
+    alignItems: "center", padding: "8px 14px",
+    borderBottom: "1px solid #f1f5f9", gap: 10,
+  }}>
+    <span style={{
+      fontFamily: "'JetBrains Mono', monospace", fontSize: 10,
+      color: "#64748b", letterSpacing: "0.06em", textTransform: "uppercase",
+    }}>{label}</span>
+    <input type={type || "text"} value={form[field]} onChange={e => set(field)(e.target.value)}
+      style={{
+        border: "1.5px solid #e2e8f0", borderRadius: 4, padding: "4px 9px",
+        fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: "#1e293b",
+        outline: "none", background: "#fafafa", width: "100%", boxSizing: "border-box",
+      }}
+    />
+  </div>
+);
+
+// ─── Print Document ─────────────────────────────────────────────
+
+const PrintDoc = ({ f }) => {
+  const PF = ({ label, value }) => (
+    <div className="pdoc-field">
+      <span className="pdoc-label">{label}</span>
+      <span className="pdoc-value">{fmt(value)}</span>
+    </div>
+  );
+  return (
+    <div className="print-only pdoc">
+      <div className="pdoc-header">
+        <div>
+          <div className="pdoc-title">PRIEB HOMES, INC. — CUT SHEET</div>
+          <div className="pdoc-sub">Residential Construction</div>
+        </div>
+        <div style={{ textAlign: "right", fontSize: "9pt", color: "#555" }}>
+          <div>{f.date}</div>
+          {f.subdivision && <div>{f.subdivision}</div>}
+        </div>
+      </div>
+
+      <div className="pdoc-meta">
+        <div className="pdoc-meta-col">
+          <PF label="Date" value={f.date} />
+          <PF label="Address" value={f.address} />
+          <PF label="Lot" value={f.lot} />
+          <PF label="Subdivision" value={f.subdivision} />
+        </div>
+        <div className="pdoc-meta-col">
+          <PF label="Job Type" value={f.jobType} />
+          <PF label="Plan" value={f.plan} />
+          <PF label="Plan Name" value={f.planName} />
+          <PF label="Buyer" value={f.buyer} />
+        </div>
+      </div>
+
+      <div className="pdoc-section">Foundation &amp; Structure</div>
+      <div className="pdoc-body">
+        <PF label="Basement" value={f.basement} />
+        {f.basement === "WALKOUT" && <div className="pdoc-alert">⚠ Walkout: confirm walkout door · full view window · egress window against plot plan.</div>}
+        {f.basement === "DAYLIGHT" && <div className="pdoc-alert">⚠ Daylight: verify egress window requirement from plot plan.</div>}
+        <PF label="Wall Height" value={f.wallHeight} />
+        <PF label="Window Grilles" value={f.windowGrilles} />
+        <PF label="Garage Size" value={f.garageSize} />
+        <PF label="Garage" value={f.garageOrientation} />
+        <PF label="Framer" value={f.framer} />
+      </div>
+
+      <div className="pdoc-section">Elevation</div>
+      <div className="pdoc-body">
+        <PF label="Elevation" value={f.elevation} />
+        {f.elevationCostNote && <PF label="Cost Note" value={f.elevationCostNote} />}
+      </div>
+
+      <div className="pdoc-section">Site Conditions</div>
+      <div className="pdoc-body">
+        <PF label="Sewer Under Drive" value={f.sewerUnderDrive} />
+        <PF label="City Sidewalk" value={f.citySidewalk + (f.citySidewalkLF ? " — " + f.citySidewalkLF + " LF" : "")} />
+        <PF label="Blind Ramp" value={f.blindRamp + (f.blindRampMult ? " x" + f.blindRampMult : "")} />
+        <PF label="Stub" value={f.stub.length > 0 ? f.stub.join(", ") : "NO"} />
+        <PF label="MLO" value={f.mlo} />
+        <PF label="Lot Size" value={f.lotSize ? f.lotSize + " SQ. FT." : ""} />
+        <PF label="Irrigation" value={f.irrigation} />
+        {f.sameAsAddress && <PF label="Same As" value={f.sameAsAddress} />}
+        <PF label="Covered Deck/Patio" value={f.coveredDeck} />
+        <PF label="Plan Type" value={f.planType} />
+      </div>
+
+      <div className="pdoc-section">Interior &amp; Finishes</div>
+      <div className="pdoc-body">
+        {f.decorScheme && <PF label="Decor Scheme" value={f.decorScheme} />}
+        {f.garageDoorStyle && <PF label="Garage Door" value={f.garageDoorStyle} />}
+        {f.leabrookeModel && <PF label="Leabrooke Model" value={f.leabrookeModel} />}
+        {f.exteriorStone && <PF label="Exterior Stone" value={f.exteriorStone} />}
+        <PF label="Appliance Color" value={f.applianceColor} />
+        <PF label="Appliance Fuel" value={f.applianceFuel} />
+        {f.appliancePackage && <PF label="Appliance Pkg" value={f.appliancePackage} />}
+        <PF label="Granite" value={f.granite + (f.granite === "YES" && f.graniteAreas.length ? " — " + f.graniteAreas.join(", ") : "")} />
+        <PF label="Marble Tops" value={f.marbleTops} />
+        {f.marbleTops === "YES" && <>
+          <PF label="  Primary Bath" value={f.marblePrimaryBath} />
+          <PF label="  First Fl. Bath" value={f.marbleFirstFloorBath} />
+          <PF label="  Secondary Baths" value={f.marbleSecondaryBaths} />
+        </>}
+      </div>
+
+      <div className="pdoc-section">Additions</div>
+      <div className="pdoc-additions">
+        {f.additions.filter(Boolean).length === 0
+          ? <div className="pdoc-add-item" style={{ color: "#888" }}>None</div>
+          : f.additions.filter(Boolean).map((item, i) => (
+            <div key={i} className="pdoc-add-item">— {item}</div>
+          ))
+        }
+      </div>
+
+      <div className="pdoc-section">Front Elevation / Notes</div>
+      <div className="pdoc-notes">{f.notes || ""}</div>
+
+      <div className="pdoc-footer">
+        <span>* Attach Front Elevation</span>
+        <span>{f.address || ""}{f.lot ? " · LOT " + f.lot : ""}</span>
+      </div>
+    </div>
+  );
+};
+
+// ─── Main App ───────────────────────────────────────────────────
+
+function App() {
+  const [form, setForm] = useState(blank());
+  const [savedKeys, setSavedKeys] = useState([]);
+  const [scriptUrl, setScriptUrl] = useState("");
+  const [status, setStatus] = useState("");
+  const [submitMsg, setSubmitMsg] = useState("");
+  const [panel, setPanel] = useState(null);
+  const [showSetup, setShowSetup] = useState(false);
+
+  const set = f => v => setForm(p => ({ ...p, [f]: v }));
+  const radio = f => v => setForm(p => ({ ...p, [f]: p[f] === v ? "" : v }));
+  const multi = f => v => setForm(p => ({
+    ...p, [f]: p[f].includes(v) ? p[f].filter(x => x !== v) : [...p[f], v],
+  }));
+  const chips = (field, opts, isMulti) => opts.map(v => (
+    <Chip key={v} label={v}
+      checked={isMulti ? form[field].includes(v) : form[field] === v}
+      onClick={() => isMulti ? multi(field)(v) : radio(field)(v)}
+    />
+  ));
+
+  // localStorage for real persistence on GitHub Pages
+  const refreshKeys = () => {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("prieb:") && k !== "prieb:scriptUrl") keys.push(k);
+    }
+    setSavedKeys(keys.sort());
+  };
+
+  useEffect(() => {
+    refreshKeys();
+    const url = localStorage.getItem("prieb:scriptUrl") || "";
+    setScriptUrl(url);
+  }, []);
+
+  const flash = msg => { setStatus(msg); setTimeout(() => setStatus(""), 4000); };
+
+  const saveSheet = () => {
+    if (!form.address.trim()) return flash("⚠ Enter an address first.");
+    localStorage.setItem(`prieb:${form.address.trim()}`, JSON.stringify(form));
+    flash(`✓ Saved — ${form.address}`);
+    refreshKeys();
+  };
+
+  const loadSheet = key => {
+    try {
+      const data = localStorage.getItem(key);
+      if (data) { setForm(JSON.parse(data)); setPanel(null); flash(`✓ Loaded — ${key.replace("prieb:", "")}`); }
+    } catch (_) {}
+  };
+
+  const deleteSheet = (key, e) => {
+    e.stopPropagation();
+    localStorage.removeItem(key);
+    refreshKeys();
+    flash("Deleted.");
+  };
+
+  const saveScriptUrl = () => {
+    localStorage.setItem("prieb:scriptUrl", scriptUrl);
+    flash("✓ Script URL saved.");
+  };
+
+  const submitToSheet = async () => {
+    if (!scriptUrl.trim()) return setSubmitMsg("⚠ Open ⚙ Setup and paste your Apps Script URL first.");
+    if (!form.address.trim()) return setSubmitMsg("⚠ Enter an address before submitting.");
+    setSubmitMsg("Submitting...");
+    try {
+      await fetch(scriptUrl, {
+        method: "POST", mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      setSubmitMsg(`✓ Submitted to Google Sheets — ${form.address}`);
+      setTimeout(() => setSubmitMsg(""), 5000);
+    } catch (_) {
+      setSubmitMsg("⚠ Submission failed. Check your script URL in ⚙ Setup.");
+    }
+  };
+
+  const elevHasCost = form.elevation.some(e => ["STONE", "STUCCO"].includes(e));
+  const sidewalkNeedsLF = ["YES", "2-SIDED"].includes(form.citySidewalk);
+  const isLeabrooke = form.subdivision.toLowerCase().includes("leabrook");
+
+  const reqFields = [
+    form.jobType, form.basement, form.wallHeight, form.windowGrilles,
+    form.garageSize, form.garageOrientation, form.elevation.length > 0,
+    form.sewerUnderDrive, form.citySidewalk, form.blindRamp, form.stub.length > 0,
+    form.mlo, form.lotSize, form.irrigation, form.coveredDeck, form.planType,
+  ];
+  const pct = Math.round(reqFields.filter(Boolean).length / reqFields.length * 100);
+
+  return (
+    <div style={{ padding: 20, minHeight: "100vh" }}>
+
+      {/* Print Document (hidden on screen, visible when printing) */}
+      <PrintDoc f={form} />
+
+      {/* ── Toolbar ── */}
+      <div className="no-print" style={{ display: "flex", gap: 8, marginBottom: 16, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, fontWeight: 600, color: "#1e293b", letterSpacing: "0.05em", marginRight: 4 }}>
+          PRIEB CUT SHEETS
+        </span>
+        <Btn onClick={() => { setForm(blank()); setPanel(null); flash("New sheet started."); }} color="#0f172a">+ NEW</Btn>
+        <Btn onClick={saveSheet} color="#059669">💾 SAVE</Btn>
+        <Btn onClick={() => { setPanel(panel === "load" ? null : "load"); refreshKeys(); }} color="#2563eb">📂 LOAD</Btn>
+        <Btn onClick={submitToSheet} color="#7c3aed" disabled={!scriptUrl}>📊 SUBMIT TO SHEETS</Btn>
+        <Btn onClick={() => window.print()} color="#0369a1">🖨 SAVE AS PDF</Btn>
+        <Btn onClick={() => setShowSetup(!showSetup)} color="#475569" small>⚙ SETUP</Btn>
+        {status && <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#64748b" }}>{status}</span>}
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#64748b" }}>{pct}% complete</span>
+          <div style={{ width: 90, height: 5, background: "#e2e8f0", borderRadius: 999 }}>
+            <div style={{ width: `${pct}%`, height: "100%", background: pct === 100 ? "#059669" : "#f59e0b", borderRadius: 999, transition: "width 0.3s" }} />
+          </div>
+        </div>
+      </div>
+
+      {/* Setup Panel */}
+      {showSetup && (
+        <div className="no-print" style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 8, padding: 16, marginBottom: 16, maxWidth: 620, boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
+          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#94a3b8", letterSpacing: "0.14em", marginBottom: 8 }}>GOOGLE SHEETS SETUP</div>
+          <div style={{ fontSize: 12, color: "#475569", marginBottom: 10, lineHeight: 1.6 }}>
+            Paste your Google Apps Script Web App URL below. Once saved, the <strong>Submit to Sheets</strong> button sends each cut sheet as a row in your spreadsheet.
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input value={scriptUrl} onChange={e => setScriptUrl(e.target.value)}
+              placeholder="https://script.google.com/macros/s/..."
+              style={{ border: "1.5px solid #e2e8f0", borderRadius: 4, padding: "6px 10px", fontFamily: "'DM Sans', sans-serif", fontSize: 12, color: "#1e293b", outline: "none", background: "#fafafa", flex: 1 }}
+            />
+            <Btn onClick={saveScriptUrl} color="#059669" small>SAVE URL</Btn>
+          </div>
+          {scriptUrl && <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9, color: "#059669", marginTop: 6 }}>✓ Connected — Submit to Sheets is active.</div>}
+        </div>
+      )}
+
+      {/* Submit message */}
+      {submitMsg && (
+        <div className="no-print" style={{
+          background: submitMsg.startsWith("✓") ? "#f0fdf4" : "#fffbeb",
+          border: `1px solid ${submitMsg.startsWith("✓") ? "#86efac" : "#fcd34d"}`,
+          borderRadius: 6, padding: "10px 16px", marginBottom: 14,
+          fontFamily: "'JetBrains Mono', monospace", fontSize: 11,
+          color: submitMsg.startsWith("✓") ? "#166534" : "#92400e",
+        }}>{submitMsg}</div>
+      )}
+
+      {/* Load Panel */}
+      {panel === "load" && (
+        <div className="no-print" style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 8, padding: 16, marginBottom: 16, maxWidth: 460, boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
+          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#94a3b8", letterSpacing: "0.14em", marginBottom: 10 }}>SAVED CUT SHEETS</div>
+          {savedKeys.length === 0
+            ? <div style={{ fontSize: 13, color: "#94a3b8", fontStyle: "italic" }}>No saved sheets yet.</div>
+            : savedKeys.map(key => (
+              <div key={key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 4px", borderBottom: "1px solid #f1f5f9" }}>
+                <span style={{ fontSize: 13 }}>📍 {key.replace("prieb:", "")}</span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <Btn small color="#2563eb" onClick={() => loadSheet(key)}>Load</Btn>
+                  <Btn small color="#dc2626" onClick={e => deleteSheet(key, e)}>✕</Btn>
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      )}
+
+      {/* ══ THE FORM ══ */}
+      <div className="no-print" style={{ maxWidth: 840, margin: "0 auto", background: "#fff", boxShadow: "0 4px 32px rgba(0,0,0,0.10)", borderRadius: 8, overflow: "hidden", border: "1px solid #dde2e8" }}>
+
+        <div style={{ background: "#0f172a", padding: "16px 22px", display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+          <div>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 18, fontWeight: 600, color: "#f8fafc", letterSpacing: "0.04em" }}>PRIEB HOMES, INC.</div>
+            <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#f59e0b", letterSpacing: "0.22em", marginTop: 3 }}>CUT SHEET</div>
+          </div>
+          <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, textAlign: "right", color: "#94a3b8" }}>
+            {form.address || <span style={{ fontStyle: "italic", color: "#475569" }}>No address entered</span>}
+            {form.subdivision && <div style={{ fontSize: 10, marginTop: 2, color: "#64748b" }}>{form.subdivision}</div>}
+          </div>
+        </div>
+
+        {/* Header fields */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", borderBottom: "2px solid #e2e8f0" }}>
+          <div style={{ borderRight: "1px solid #e2e8f0" }}>
+            <HF label="Date" field="date" form={form} set={set} type="date" />
+            <HF label="Address" field="address" form={form} set={set} />
+            <HF label="Lot" field="lot" form={form} set={set} />
+            <HF label="Subdivision" field="subdivision" form={form} set={set} />
+          </div>
+          <div>
+            <div style={{ display: "grid", gridTemplateColumns: "100px 1fr", alignItems: "center", padding: "8px 14px", borderBottom: "1px solid #f1f5f9", gap: 10 }}>
+              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#64748b", letterSpacing: "0.06em", textTransform: "uppercase" }}>Job Type</span>
+              <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>{chips("jobType", ["SPEC", "BUILD JOB", "MODEL"])}</div>
+            </div>
+            <HF label="Plan" field="plan" form={form} set={set} />
+            <HF label="Plan Name" field="planName" form={form} set={set} />
+            <HF label="Buyer" field="buyer" form={form} set={set} />
+          </div>
+        </div>
+
+        {/* Foundation */}
+        <SecHdr title="Foundation & Structure" icon="🏗" />
+        <Row label="Basement" required={!form.basement}>{chips("basement", ["FULL", "DAYLIGHT", "WALKOUT"])}</Row>
+        {form.basement === "DAYLIGHT" && <Alert>Daylight — verify plot plan for egress window requirement. Note required windows below.</Alert>}
+        {form.basement === "WALKOUT" && <Alert>Walkout — standard additions: <strong>walkout door · full view window · egress window.</strong> Confirm all three against plot plan.</Alert>}
+        <Row label="Wall Height" required={!form.wallHeight}>{chips("wallHeight", ["8 FT", "9 FT"])}</Row>
+        <Row label="Window Grilles" required={!form.windowGrilles}>{chips("windowGrilles", ["PRAIRIE", "COLONIAL", "CLEAR"])}</Row>
+        <Row label="Garage Size" required={!form.garageSize}>{chips("garageSize", ["2 CAR", "3 CAR"])}</Row>
+        <Row label="Garage Orientation" required={!form.garageOrientation}>{chips("garageOrientation", ["LEFT", "RIGHT"])}</Row>
+        <Row label="Framer"><TI value={form.framer} onChange={set("framer")} placeholder="Framer name" width={220} /></Row>
+
+        {/* Elevation */}
+        <SecHdr title="Elevation" icon="🏠" />
+        <Row label="Elevation Style" required={form.elevation.length === 0}>
+          {["LAP", 'DOUBLE 6"', "STUCCO", "STONE", "SHINGLES", "FRONT PORCH"].map(v => (
+            <Chip key={v} label={v} checked={form.elevation.includes(v)} onClick={() => multi("elevation")(v)} />
+          ))}
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9, color: "#94a3b8" }}>multi-select</span>
+        </Row>
+        {elevHasCost && <>
+          <Alert>Stone / Stucco selected — cost notation required on this cut sheet.</Alert>
+          <Row label="Cost Notation" required>
+            <TI value={form.elevationCostNote} onChange={set("elevationCostNote")} placeholder="Enter cost note..." width={320} highlight />
+          </Row>
+        </>}
+
+        {/* Site */}
+        <SecHdr title="Site Conditions" icon="📐" />
+        <Row label="Sewer Under Drive" required={!form.sewerUnderDrive}>{chips("sewerUnderDrive", ["YES", "NO"])}</Row>
+        <Row label="City Sidewalk" required={!form.citySidewalk}>
+          {chips("citySidewalk", ["YES", "NO", "2-SIDED"])}
+          {sidewalkNeedsLF && <>
+            <TI value={form.citySidewalkLF} onChange={set("citySidewalkLF")} placeholder="Linear feet" width={110} highlight />
+            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#92400e" }}>LF</span>
+          </>}
+        </Row>
+        <Row label="Blind Ramp" required={!form.blindRamp}>
+          {chips("blindRamp", ["YES", "NO"])}
+          {form.blindRamp === "YES" && <TI value={form.blindRampMult} onChange={set("blindRampMult")} placeholder="x ____" width={90} highlight />}
+        </Row>
+        <Row label="Stub" required={form.stub.length === 0}>
+          {["3/4 STUB", "BAR STUB"].map(v => (
+            <Chip key={v} label={v} checked={form.stub.includes(v)} onClick={() => multi("stub")(v)} />
+          ))}
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9, color: "#94a3b8" }}>can select both</span>
+        </Row>
+        <Row label="MLO" required={!form.mlo}>{chips("mlo", ["YES", "NO"])}</Row>
+        <Row label="Lot Size" required={!form.lotSize}>
+          <TI value={form.lotSize} onChange={set("lotSize")} placeholder="Sq. ft." width={150} />
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#94a3b8" }}>SQ. FT.</span>
+        </Row>
+        <Row label="Irrigation" required={!form.irrigation}>{chips("irrigation", ["YES", "NO"])}</Row>
+        <Row label="Same as Address"><TI value={form.sameAsAddress} onChange={set("sameAsAddress")} placeholder="Reference address" width={280} /></Row>
+        <Row label="Covered Patio / Deck" required={!form.coveredDeck}>{chips("coveredDeck", ["YES", "NO"])}</Row>
+        <Row label="Plan Type" required={!form.planType}>{chips("planType", ["MASTER PLAN", "ADDRESS SPECIFIC"])}</Row>
+
+        {/* Finishes */}
+        <SecHdr title="Interior & Finishes" icon="🎨" />
+        <Row label="Decor Scheme">{chips("decorScheme", ["MODERN 1", "MODERN 2", "CRAFTSMAN"])}</Row>
+        <Row label="Garage Door">{chips("garageDoorStyle", ["RAISED PANEL", "BEAD BOARD", "BARN DOOR", "FLUSH W/ TRIM"])}</Row>
+        {isLeabrooke && <Row label="Leabrooke Model" sub>{chips("leabrookeModel", ["GO12 (04-02)", "ELLSWORTH (103-2)", "LB (105-2)", "INSULATED METAL"])}</Row>}
+        <Row label="Exterior Stone"><TI value={form.exteriorStone} onChange={set("exteriorStone")} placeholder="Specify..." width={280} /></Row>
+        <Row label="Appliance Color">{chips("applianceColor", ["BLACK", "STAINLESS STEEL"])}</Row>
+        <Row label="Appliance Fuel" sub>{chips("applianceFuel", ["GAS", "ELECTRIC"])}</Row>
+        <Row label="Appliance Package">
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {[["ARBOR WOODS","Hood & coil"],["STONEVIEW","SS elec + microwave"],["GREY OAKS","SS gas + microwave"],["CANYON LAKES","SS elec + microwave + hood + composite sink"]].map(([v, desc]) => (
+              <div key={v} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+                <Chip label={v} checked={form.appliancePackage === v} onClick={() => radio("appliancePackage")(v)} />
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 8, color: "#94a3b8", textAlign: "center", maxWidth: 110, lineHeight: 1.3 }}>{desc}</span>
+              </div>
+            ))}
+          </div>
+        </Row>
+        <Row label="Granite">
+          {chips("granite", ["YES", "NO"])}
+          {form.granite === "YES" && <div style={{ display: "flex", gap: 6, marginLeft: 6 }}>
+            {["KITCHEN", "FIRST FL. BATH", "PRIMARY BATH"].map(v => (
+              <Chip key={v} label={v} checked={form.graniteAreas.includes(v)} onClick={() => multi("graniteAreas")(v)} />
+            ))}
+          </div>}
+        </Row>
+        <Row label="Marble Tops">{chips("marbleTops", ["YES", "NO"])}</Row>
+        {form.marbleTops === "YES" && <>
+          <Row label="↳ Primary Bath" sub>{chips("marblePrimaryBath", ["WHITE", "COLORED"])}</Row>
+          <Row label="↳ First Fl. Bath" sub>{chips("marbleFirstFloorBath", ["WHITE", "COLORED"])}</Row>
+          <Row label="↳ Secondary Baths" sub>{chips("marbleSecondaryBaths", ["WHITE", "COLORED"])}</Row>
+        </>}
+
+        {/* Additions */}
+        <SecHdr title="Additions" icon="➕" />
+        <div style={{ padding: "12px 18px 14px", borderBottom: "1px solid #f1f5f9" }}>
+          {form.additions.map((item, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 7 }}>
+              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#94a3b8", width: 16, textAlign: "right" }}>{i + 1}.</span>
+              <input value={item} onChange={e => { const n = [...form.additions]; n[i] = e.target.value; set("additions")(n); }}
+                placeholder="Add item..."
+                style={{ border: "1.5px solid #e2e8f0", borderRadius: 4, padding: "5px 9px", fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: "#1e293b", outline: "none", background: "#fafafa", flex: 1 }}
+              />
+              {form.additions.length > 1 && (
+                <button onClick={() => set("additions")(form.additions.filter((_, j) => j !== i))}
+                  style={{ background: "none", border: "none", color: "#cbd5e1", cursor: "pointer", fontSize: 16, padding: "0 4px" }}>×</button>
+              )}
+            </div>
+          ))}
+          <button onClick={() => set("additions")([...form.additions, ""])}
+            style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#2563eb", background: "none", border: "none", cursor: "pointer", padding: "4px 24px", letterSpacing: "0.07em" }}>
+            + ADD LINE
+          </button>
+        </div>
+
+        {/* Notes */}
+        <SecHdr title="Front Elevation / Other Notes" icon="📝" />
+        <div style={{ padding: "14px 18px 16px" }}>
+          <textarea value={form.notes} onChange={e => set("notes")(e.target.value)}
+            placeholder="Front elevation notes, special instructions, conditional items..."
+            rows={4}
+            style={{ width: "100%", boxSizing: "border-box", border: "1.5px solid #e2e8f0", borderRadius: 4, padding: "8px 12px", fontFamily: "'DM Sans', sans-serif", fontSize: 13, color: "#1e293b", outline: "none", background: "#fafafa", resize: "vertical", lineHeight: 1.6 }}
+          />
+        </div>
+        <div style={{ background: "#f8fafc", padding: "10px 18px", borderTop: "2px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9, color: "#94a3b8", letterSpacing: "0.12em" }}>* ATTACH FRONT ELEVATION</span>
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 9, color: "#94a3b8" }}>
+            {form.address || "—"}{form.lot ? " · LOT " + form.lot : ""}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
